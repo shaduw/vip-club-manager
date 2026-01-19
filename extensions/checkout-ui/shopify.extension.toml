@@ -1,0 +1,41 @@
+# VIP Club Manager - Checkout UI Extension Configuration
+
+api_version = "2025-01"
+
+[[extensions]]
+type = "ui_extension"
+name = "VIP Club Opt-In"
+handle = "vip-club-opt-in"
+
+[[extensions.targeting]]
+module = "./src/Checkout.tsx"
+target = "purchase.checkout.block.render"
+
+[extensions.capabilities]
+api_access = true
+network_access = true
+
+[extensions.settings]
+  [[extensions.settings.fields]]
+  key = "tier_name"
+  type = "single_line_text_field"
+  name = "Tier Name"
+  description = "The name of the VIP tier to display"
+
+  [[extensions.settings.fields]]
+  key = "tier_price"
+  type = "single_line_text_field"
+  name = "Tier Price"
+  description = "Monthly price to display (e.g., $25)"
+
+  [[extensions.settings.fields]]
+  key = "discount_percent"
+  type = "number_integer"
+  name = "Discount Percentage"
+  description = "Discount percentage for VIP members"
+
+  [[extensions.settings.fields]]
+  key = "default_checked"
+  type = "boolean"
+  name = "Pre-checked by Default"
+  description = "Whether the opt-in checkbox is pre-checked"

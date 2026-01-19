@@ -1,0 +1,36 @@
+# VIP Club Manager - Post-Purchase Extension Configuration
+
+api_version = "2025-01"
+
+[[extensions]]
+type = "post_purchase_ui"
+name = "VIP Club Upsell"
+handle = "vip-club-upsell"
+
+[[extensions.targeting]]
+module = "./src/PostPurchase.tsx"
+target = "purchase.post_purchase.render"
+
+[extensions.capabilities]
+api_access = true
+network_access = true
+block_progress = false
+
+[extensions.settings]
+  [[extensions.settings.fields]]
+  key = "club_name"
+  type = "single_line_text_field"
+  name = "Club Name"
+  description = "Name of your VIP Club"
+
+  [[extensions.settings.fields]]
+  key = "tier_price"
+  type = "single_line_text_field"
+  name = "Monthly Price"
+  description = "Monthly subscription price"
+
+  [[extensions.settings.fields]]
+  key = "benefits_list"
+  type = "multi_line_text_field"
+  name = "Benefits"
+  description = "List of benefits (one per line)"

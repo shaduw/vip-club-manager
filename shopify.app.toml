@@ -1,0 +1,69 @@
+# VIP Club Manager - Shopify App Configuration
+# Learn more: https://shopify.dev/docs/apps/tools/cli/configuration
+
+name = "VIP Club Manager"
+client_id = "YOUR_CLIENT_ID_HERE"
+application_url = "https://your-app-domain.com"
+embedded = true
+
+[access_scopes]
+# Required scopes for VIP Club functionality
+scopes = """
+  read_products,
+  write_products,
+  read_customers,
+  write_customers,
+  read_orders,
+  write_orders,
+  read_discounts,
+  write_discounts,
+  read_customer_payment_methods,
+  write_own_subscription_contracts,
+  read_own_subscription_contracts,
+  read_all_subscription_contracts,
+  write_purchase_options,
+  read_purchase_options
+"""
+
+[auth]
+redirect_urls = [
+  "https://your-app-domain.com/auth/callback",
+  "https://your-app-domain.com/auth/shopify/callback",
+  "https://your-app-domain.com/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2025-01"
+
+  [[webhooks.subscriptions]]
+  topics = ["app/uninstalled"]
+  uri = "/webhooks"
+
+  [[webhooks.subscriptions]]
+  topics = ["subscription_contracts/create"]
+  uri = "/webhooks"
+
+  [[webhooks.subscriptions]]
+  topics = ["subscription_contracts/update"]
+  uri = "/webhooks"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create"]
+  uri = "/webhooks"
+
+  [[webhooks.subscriptions]]
+  topics = ["customers/update"]
+  uri = "/webhooks"
+
+[app_proxy]
+url = "https://your-app-domain.com/api/proxy"
+subpath = "vip-club"
+prefix = "apps"
+
+[pos]
+embedded = false
+
+[build]
+automatically_update_urls_on_dev = true
+dev_store_url = "your-dev-store.myshopify.com"
+include_config_on_deploy = true

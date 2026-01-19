@@ -1,0 +1,199 @@
+// VIP Club Manager - Database Schema
+// Using Prisma with PostgreSQL (can use SQLite for MVP)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Shopify Session Storage (required for @shopify/shopify-app-session-storage-prisma)
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+}
+
+// Merchant/Shop configuration
+model Shop {
+  id                    String    @id @default(cuid())
+  shopDomain            String    @unique
+  accessToken           String?
+  isActive              Boolean   @default(true)
+  installedAt           DateTime  @default(now())
+  uninstalledAt         DateTime?
+  
+  // App Billing
+  appSubscriptionId     String?
+  appSubscriptionStatus String?   @default("PENDING")
+  usageLineItemId       String?
+  
+  // Club Settings
+  clubEnabled           Boolean   @default(true)
+  clubName              String    @default("VIP Club")
+  membershipProductId   String?   // Shopify Product GID for membership
+  sellingPlanGroupId    String?   // Shopify SellingPlanGroup GID
+  
+  // Chargeback monitoring
+  chargebackRate        Float     @default(0)
+  chargebackPaused      Boolean   @default(false)
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  tiers                 ClubTier[]
+  members               Member[]
+  billingRecords        BillingRecord[]
+  webhookLogs           WebhookLog[]
+}
+
+// Club Tier Configuration
+model ClubTier {
+  id                String    @id @default(cuid())
+  shop              Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId            String
+  
+  name              String    // e.g., "Basic", "Premium", "VIP Elite"
+  slug              String    // e.g., "basic", "premium", "vip_elite"
+  description       String?
+  
+  // Pricing
+  priceCents        Int       // Price in cents (e.g., 1000 = $10.00)
+  currency          String    @default("USD")
+  billingInterval   String    @default("MONTH") // MONTH, YEAR
+  intervalCount     Int       @default(1)
+  
+  // Shopify IDs
+  sellingPlanId     String?   // Shopify SellingPlan GID
+  variantId         String?   // Shopify ProductVariant GID
+  
+  // Benefits/Perks (stored as JSON)
+  discountPercent   Int       @default(0)    // e.g., 20 for 20% off
+  freeShippingMin   Int?      // Minimum order for free shipping (in cents), null = always free
+  earlyAccess       Boolean   @default(false)
+  exclusiveMerch    Boolean   @default(false)
+  
+  // Customer Tags
+  customerTag       String    // e.g., "vip_tier_basic"
+  
+  // Display
+  position          Int       @default(0)
+  isActive          Boolean   @default(true)
+  isFeatured        Boolean   @default(false)
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  members           Member[]
+  
+  @@unique([shopId, slug])
+}
+
+// Club Members
+model Member {
+  id                      String    @id @default(cuid())
+  shop                    Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId                  String
+  tier                    ClubTier  @relation(fields: [tierId], references: [id])
+  tierId                  String
+  
+  // Shopify IDs
+  customerId              String    // Shopify Customer GID
+  customerEmail           String?
+  subscriptionContractId  String?   // Shopify SubscriptionContract GID
+  
+  // Status
+  status                  String    @default("ACTIVE") // ACTIVE, PAUSED, CANCELLED, EXPIRED, PAST_DUE
+  
+  // Dates
+  startedAt               DateTime  @default(now())
+  nextBillingDate         DateTime?
+  cancelledAt             DateTime?
+  pausedAt                DateTime?
+  
+  // Billing
+  totalPaid               Int       @default(0) // Total amount paid in cents
+  lastChargeAt            DateTime?
+  lastChargeAmount        Int?
+  
+  // Tags applied
+  tagsApplied             String[]  @default([])
+  
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  
+  @@unique([shopId, customerId])
+  @@index([subscriptionContractId])
+}
+
+// Billing Records for tracking MRR and platform fees
+model BillingRecord {
+  id                      String    @id @default(cuid())
+  shop                    Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId                  String
+  
+  // Period
+  periodStart             DateTime
+  periodEnd               DateTime
+  
+  // Amounts (in cents)
+  totalMRR                Int       @default(0)  // Total membership MRR
+  platformFee             Int       @default(0)  // 20% of MRR
+  
+  // Shopify App Billing
+  usageRecordId           String?   // Shopify AppUsageRecord GID
+  usageRecordStatus       String?
+  
+  // Active members count
+  activeMembersCount      Int       @default(0)
+  
+  createdAt               DateTime  @default(now())
+  
+  @@unique([shopId, periodStart, periodEnd])
+}
+
+// Webhook processing logs (for idempotency)
+model WebhookLog {
+  id            String    @id @default(cuid())
+  shop          Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId        String
+  
+  webhookId     String    // Shopify webhook ID header
+  topic         String
+  payload       Json?
+  processedAt   DateTime  @default(now())
+  status        String    @default("SUCCESS") // SUCCESS, FAILED, SKIPPED
+  errorMessage  String?
+  
+  @@unique([webhookId])
+  @@index([shopId, topic])
+}
+
+// Checkout opt-ins (temporary storage before post-purchase)
+model CheckoutOptIn {
+  id            String    @id @default(cuid())
+  checkoutToken String    @unique
+  shopDomain    String
+  tierId        String?
+  optedIn       Boolean   @default(true)
+  customerId    String?
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  
+  @@index([checkoutToken])
+}
